@@ -1,0 +1,379 @@
+/**
+ * Responsive Styles
+ * Media queries e estilos adaptativos para mobile e tablet
+ */
+
+/* === MOBILE (até 768px) === */
+@media (max-width: 768px) {
+    #app {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+    }
+
+    /* Esconder sidebar de servidores em mobile */
+    #servers {
+        position: fixed;
+        top: 0;
+        left: -80px;
+        height: 100vh;
+        width: 72px;
+        z-index: 15;
+        transition: left var(--transition-normal);
+    }
+
+    #servers.mobile-open {
+        left: 0;
+        box-shadow: var(--shadow-xl);
+    }
+
+    /* Barra de navegação mobile */
+    .mobile-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: var(--space-md) var(--space-lg);
+        background: var(--bg-secondary);
+        border-bottom: var(--border-width) solid var(--border-color);
+    }
+
+    .mobile-nav-title {
+        font-size: var(--font-size-lg);
+        font-weight: var(--font-weight-bold);
+        color: var(--text-primary);
+    }
+
+    .mobile-menu-btn {
+        background: transparent;
+        border: none;
+        color: var(--text-secondary);
+        padding: var(--space-sm);
+        cursor: pointer;
+    }
+
+    /* Canais em drawer mobile */
+    #channels {
+        position: fixed;
+        top: 0;
+        left: -240px;
+        height: 100vh;
+        width: var(--channel-width);
+        z-index: 20;
+        transition: left var(--transition-normal);
+        box-shadow: var(--shadow-xl);
+    }
+
+    #channels.mobile-open {
+        left: 0;
+    }
+
+    /* Overlay quando drawer aberto */
+    .mobile-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: var(--bg-modal);
+        z-index: 10;
+    }
+
+    .mobile-overlay.visible {
+        display: block;
+    }
+
+    /* Content ocupa tela toda */
+    #content {
+        width: 100%;
+    }
+
+    /* Chat header */
+    .chat-header {
+        padding: var(--space-md);
+    }
+
+    .chat-header-name {
+        font-size: var(--font-size-base);
+    }
+
+    /* Mensagens */
+    .message {
+        padding: var(--space-sm);
+    }
+
+    .message-avatar {
+        width: 32px;
+        height: 32px;
+        font-size: var(--font-size-sm);
+    }
+
+    .message-author {
+        font-size: var(--font-size-sm);
+    }
+
+    .message-text {
+        font-size: var(--font-size-sm);
+    }
+
+    /* Input de chat */
+    .chat-input-wrapper {
+        padding: var(--space-md);
+    }
+
+    .chat-input {
+        font-size: 16px; /* Previne zoom no iOS */
+    }
+
+    /* Ações de mensagem */
+    .message-actions {
+        position: static;
+        display: flex;
+        justify-content: flex-end;
+        margin-top: var(--space-sm);
+        opacity: 1;
+        pointer-events: all;
+    }
+
+    /* Login modal */
+    .login-panel {
+        width: 90%;
+        max-width: 320px;
+    }
+
+    /* Voice channel */
+    .voice-channel-interface {
+        padding: var(--space-lg);
+    }
+
+    /* Formatting toolbar */
+    .formatting-toolbar {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    /* Search */
+    .search-container {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 25;
+    }
+
+    /* Emoji picker */
+    .emoji-picker {
+        position: fixed !important;
+        bottom: 80px;
+        left: 50%;
+        transform: translateX(-50%);
+    }
+
+    /* Status dropdown */
+    .status-dropdown {
+        bottom: auto;
+        top: 100%;
+        left: 0;
+        margin-top: var(--space-sm);
+    }
+}
+
+/* === TABLET (769px - 1024px) === */
+@media (min-width: 769px) and (max-width: 1024px) {
+    #app {
+        grid-template-columns: 72px 200px 1fr;
+    }
+
+    #channels {
+        width: 200px;
+    }
+
+    .guild-header {
+        font-size: var(--font-size-sm);
+        padding: var(--space-md);
+    }
+
+    .channel-name {
+        font-size: var(--font-size-sm);
+    }
+
+    .chat-messages {
+        padding: var(--space-md);
+    }
+}
+
+/* === DESKTOP LARGE (acima de 1440px) === */
+@media (min-width: 1440px) {
+    #app {
+        grid-template-columns: 80px 280px 1fr;
+    }
+
+    #channels {
+        width: 280px;
+    }
+
+    .chat-messages {
+        padding: var(--space-xl);
+    }
+
+    .message {
+        padding: var(--space-md) 0;
+    }
+}
+
+/* === ORIENTAÇÃO === */
+@media (orientation: landscape) and (max-height: 500px) {
+    /* Ajustes para landscape em dispositivos pequenos */
+    .chat-header {
+        padding: var(--space-sm) var(--space-md);
+        height: 40px;
+    }
+
+    .chat-input-wrapper {
+        padding: var(--space-sm) var(--space-md);
+    }
+
+    .message-avatar {
+        width: 28px;
+        height: 28px;
+    }
+}
+
+/* === TOUCH DEVICES === */
+@media (hover: none) and (pointer: coarse) {
+    /* Aumentar áreas de toque */
+    .server,
+    .channel,
+    .message-action-btn,
+    .format-btn,
+    .emoji-btn {
+        min-height: 44px;
+        min-width: 44px;
+    }
+
+    /* Remover hover effects */
+    .server:hover,
+    .channel:hover,
+    .message:hover {
+        background: inherit;
+    }
+
+    /* Mostrar ações sempre em touch */
+    .message-actions {
+        opacity: 0.7;
+    }
+
+    .message:active .message-actions {
+        opacity: 1;
+    }
+
+    /* Scroll suave */
+    .chat-messages,
+    #channels {
+        -webkit-overflow-scrolling: touch;
+    }
+}
+
+/* === MODO ESCURO FORÇADO === */
+@media (prefers-color-scheme: dark) {
+    /* Já estamos em dark mode por padrão */
+}
+
+/* === MODO CLARO (futuro) === */
+@media (prefers-color-scheme: light) {
+    /* Tema claro pode ser implementado aqui */
+}
+
+/* === CLASSES UTILITÁRIAS RESPONSIVAS === */
+.mobile-only {
+    display: none;
+}
+
+.desktop-only {
+    display: block;
+}
+
+@media (max-width: 768px) {
+    .mobile-only {
+        display: block;
+    }
+
+    .desktop-only {
+        display: none;
+    }
+
+    .mobile-flex {
+        display: flex;
+    }
+
+    .mobile-grid {
+        display: grid;
+    }
+}
+
+/* === ACESSIBILIDADE MOBILE === */
+@media (max-width: 768px) {
+    /* Aumentar tamanho de fonte para leitura */
+    body {
+        font-size: 16px;
+    }
+
+    /* Melhor espaçamento para toque */
+    button,
+    a,
+    input,
+    select {
+        min-height: 44px;
+        min-width: 44px;
+    }
+
+    /* Focus mais visível em mobile */
+    *:focus-visible {
+        outline: 3px solid var(--color-primary);
+        outline-offset: 2px;
+    }
+}
+
+/* === SAFE AREA (iPhone notch, etc) === */
+@supports (padding: env(safe-area-inset-top)) {
+    .mobile-nav {
+        padding-top: calc(var(--space-md) + env(safe-area-inset-top));
+    }
+
+    .chat-input-wrapper {
+        padding-bottom: calc(var(--space-md) + env(safe-area-inset-bottom));
+    }
+
+    #channels,
+    #servers {
+        padding-top: env(safe-area-inset-top);
+    }
+}
+
+/* === PWA STANDALONE MODE === */
+@media (display-mode: standalone) {
+    /* Estilos quando instalado como PWA */
+    .mobile-nav {
+        padding-top: calc(var(--space-md) + 20px);
+    }
+
+    .install-prompt {
+        display: none;
+    }
+}
+
+/* === IMPRESSÃO (se necessário) === */
+@media print {
+    #servers,
+    #channels,
+    .chat-input-wrapper,
+    .message-actions,
+    .formatting-toolbar {
+        display: none;
+    }
+
+    .chat-messages {
+        background: white;
+        color: black;
+    }
+
+    .message {
+        page-break-inside: avoid;
+    }
+}

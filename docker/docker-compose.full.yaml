@@ -1,0 +1,78 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: chat-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-chat_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ion-sfu:
+    image: pionwebrtc/ion-sfu:latest-allrpc
+    container_name: chat-ion-sfu
+    restart: always
+    environment:
+      - gaddr=0.0.0.0:50051
+      - jaddr=0.0.0.0:7000
+      - ENABLE_DATA_CHANNELS=true
+      - WEBHOOK_URL=http://backend:8000/webhooks/ion/message
+      - WEBHOOK_SECRET=${ION_WEBHOOK_SECRET:-changeme-webhook-secret}
+    volumes:
+      - "../sfu/ion-config.toml:/configs/sfu.toml"
+    ports:
+      - "7000:7000"
+      - "50051:50051"
+      - "5000-5200:5000-5200/udp"
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "grpc_health_probe", "-addr=:50051"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  backend:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.backend
+    container_name: chat-backend
+    restart: always
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-chat_db}
+      - ION_SFU_URL=http://ion-sfu:50051
+      - JWT_SECRET=${JWT_SECRET:-changeme-jwt-secret}
+      - ION_WEBHOOK_SECRET=${ION_WEBHOOK_SECRET:-changeme-webhook-secret}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ion-sfu:
+        condition: service_started
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  postgres_data:

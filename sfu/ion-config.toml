@@ -1,0 +1,89 @@
+# Ion SFU Configuration for Chat Application
+# This config enables Data Channels for text chat delivery
+
+[sfu]
+# Ballast size in MiB
+ballast = 0
+# Enable prometheus statistics
+withstats = true
+
+[router]
+# Max bandwidth in kbps (0 = no limit)
+maxbandwidth = 2000
+# Max number of video track packets
+maxpackettrack = 500
+# Audio level threshold [0-127]
+audiolevelthreshold = 40
+# Audio level check interval in ms
+audiolevelinterval = 1000
+# Audio level filter percentage [0-100]
+audiolevelfilter = 20
+
+[router.simulcast]
+bestqualityfirst = true
+enabletemporallayer = false
+
+[webrtc]
+# Port range for WebRTC traffic
+portrange = [5000, 5200]
+
+# SDP semantics
+sdpsemantics = "unified-plan"
+
+# Enable mDNS for local network discovery
+mdns = true
+
+# CRITICAL: Enable Data Channels for chat messages
+[webrtc.datachannel]
+enabled = true
+# Max message size in bytes (64KB)
+maxmessagesize = 65536
+
+[webrtc.candidates]
+# If behind NAT, uncomment and set your public IP
+# nat1to1 = ["YOUR_PUBLIC_IP"]
+# icelite = true
+
+[webrtc.timeouts]
+# Timeout without network activity before disconnected (seconds)
+disconnected = 5
+# Timeout before failed after disconnected (seconds)
+failed = 25
+# ICE keepalive interval (seconds)
+keepalive = 2
+
+[turn]
+# Embedded TURN server (disable if using external TURN)
+enabled = false
+realm = "ion-chat"
+address = "0.0.0.0:3478"
+
+[turn.auth]
+# TURN credentials (username=password pairs)
+credentials = "chat=secure123,guest=guest123"
+
+# CRITICAL: Webhook configuration for message persistence
+[webhook]
+enabled = true
+# Backend URL - will be set via environment variable
+# url = "http://backend:8000/webhooks/ion/message"
+# Events to send to webhook
+events = [
+    "data-channel-message",
+    "data-channel-open",
+    "data-channel-close",
+    "peer-join",
+    "peer-leave"
+]
+# Webhook authentication secret (must match backend)
+# secret = "changeme-webhook-secret"
+# Timeout for webhook calls (milliseconds)
+timeout = 5000
+# Max retries on failure
+retries = 3
+
+[log]
+# Log verbosity: 0=INFO, 1=DEBUG, 2=TRACE
+v = 1
+# Log format: json or text
+format = "json"

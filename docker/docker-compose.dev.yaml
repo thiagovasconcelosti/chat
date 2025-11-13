@@ -1,0 +1,50 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: chat-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-chat_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ion-sfu:
+    image: pionwebrtc/ion-sfu:latest-allrpc
+    container_name: chat-ion-sfu
+    restart: always
+    environment:
+      - gaddr=0.0.0.0:50051
+      - jaddr=0.0.0.0:7000
+      - ENABLE_DATA_CHANNELS=true
+      # Webhook para backend rodando no HOST (não no container)
+      - WEBHOOK_URL=http://host.docker.internal:8000/webhooks/ion/message
+      - WEBHOOK_SECRET=${ION_WEBHOOK_SECRET:-changeme-webhook-secret}
+    volumes:
+      - "../sfu/ion-config.toml:/configs/sfu.toml"
+    ports:
+      - "7000:7000"
+      - "50051:50051"
+      - "5000-5200:5000-5200/udp"
+    networks:
+      - app-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  postgres_data:

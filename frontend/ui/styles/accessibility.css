@@ -1,0 +1,329 @@
+/**
+ * Accessibility Enhancements
+ * Melhorias de acessibilidade para WCAG 2.1 AA compliance
+ */
+
+/* === SKIP LINKS === */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+.sr-only.focus-visible:focus-visible {
+    position: static;
+    width: auto;
+    height: auto;
+    padding: var(--space-md);
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+    background: var(--color-primary);
+    color: var(--text-primary);
+    z-index: 100;
+}
+
+/* === FOCUS INDICATORS === */
+*:focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--color-primary);
+}
+
+button:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--color-primary);
+}
+
+/* === HIGH CONTRAST MODE === */
+@media (prefers-contrast: high) {
+    :root {
+        --bg-primary: #000000;
+        --bg-secondary: #1a1a1a;
+        --bg-tertiary: #0d0d0d;
+        --text-primary: #ffffff;
+        --text-secondary: #ffffff;
+        --text-muted: #cccccc;
+        --border-color: #ffffff;
+        --border-width: 2px;
+    }
+
+    .server,
+    .channel,
+    .message,
+    button,
+    input {
+        border: 2px solid var(--text-primary);
+    }
+
+    .message:hover,
+    .channel:hover,
+    .server:hover {
+        background: #333333;
+    }
+}
+
+/* === REDUCED MOTION === */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+
+    .typing-dot {
+        animation: none;
+    }
+
+    .server,
+    .channel {
+        transition: none;
+    }
+}
+
+/* === ARIA LIVE REGIONS === */
+[aria-live="polite"],
+[aria-live="assertive"] {
+    position: relative;
+}
+
+/* === LINKS === */
+a {
+    color: var(--text-link);
+    text-decoration: underline;
+}
+
+a:hover {
+    color: var(--text-link-hover);
+}
+
+a:focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+/* === BUTTONS === */
+button:disabled,
+input:disabled,
+select:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+button[aria-pressed="true"] {
+    background: var(--color-primary);
+    color: var(--text-primary);
+}
+
+/* === FORM VALIDATION === */
+input:invalid,
+textarea:invalid {
+    border-color: var(--color-danger);
+}
+
+input:invalid:focus,
+textarea:invalid:focus {
+    box-shadow: 0 0 0 3px var(--color-danger);
+}
+
+[aria-invalid="true"] {
+    border-color: var(--color-danger);
+}
+
+/* === ERROR MESSAGES === */
+.error-message {
+    color: var(--color-danger);
+    font-size: var(--font-size-sm);
+    margin-top: var(--space-xs);
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+}
+
+.error-message::before {
+    content: "⚠";
+    font-size: var(--font-size-lg);
+}
+
+/* === TOOLTIPS === */
+[data-tooltip] {
+    position: relative;
+}
+
+[data-tooltip]:hover::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: var(--space-xs) var(--space-sm);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: var(--font-size-sm);
+    white-space: nowrap;
+    border-radius: var(--border-radius-sm);
+    box-shadow: var(--shadow-md);
+    z-index: var(--z-tooltip);
+    margin-bottom: var(--space-xs);
+}
+
+/* === KEYBOARD NAVIGATION === */
+[tabindex="0"]:focus-visible,
+[tabindex="-1"]:focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+/* === SCREEN READER ANNOUNCEMENTS === */
+.announcement {
+    position: absolute;
+    left: -10000px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+}
+
+/* === INCREASED TARGET SIZE === */
+@media (pointer: coarse) {
+    button,
+    a,
+    input[type="checkbox"],
+    input[type="radio"],
+    .clickable {
+        min-width: 44px;
+        min-height: 44px;
+        padding: var(--space-sm);
+    }
+}
+
+/* === COLOR CONTRAST IMPROVEMENTS === */
+.text-muted {
+    /* Melhorar contraste para WCAG AA */
+    color: #8e9297; /* Ratio 4.5:1 em #36393f */
+}
+
+.message-timestamp {
+    color: #96989d; /* Melhor contraste */
+}
+
+.channel {
+    color: #96989d; /* Melhor contraste no estado normal */
+}
+
+.channel:hover,
+.channel.selected {
+    color: #ffffff; /* Contraste máximo quando ativo */
+}
+
+/* === DARK MODE INDICATORS === */
+@media (prefers-color-scheme: dark) {
+    /* Já estamos em dark mode */
+}
+
+/* === VISUAL FOCUS INDICATORS === */
+.message:focus-within {
+    background: rgba(88, 101, 242, 0.1);
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+}
+
+.channel:focus-visible {
+    background: var(--bg-hover);
+    outline: 3px solid var(--color-primary);
+    outline-offset: -3px;
+}
+
+.server:focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+/* === LANDMARKS === */
+[role="navigation"],
+[role="main"],
+[role="complementary"],
+[role="banner"],
+[role="contentinfo"] {
+    position: relative;
+}
+
+/* === CUSTOM CHECKBOXES (Accessible) === */
+input[type="checkbox"]:focus-visible {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+/* === ARIA ATTRIBUTES STYLING === */
+[aria-disabled="true"] {
+    opacity: 0.6;
+    cursor: not-allowed;
+    pointer-events: none;
+}
+
+[aria-expanded="false"] .expandable-content {
+    display: none;
+}
+
+[aria-expanded="true"] .expandable-content {
+    display: block;
+}
+
+[aria-hidden="true"] {
+    display: none !important;
+}
+
+/* === LOADING STATES === */
+[aria-busy="true"] {
+    opacity: 0.7;
+    cursor: wait;
+}
+
+[aria-busy="true"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.1);
+    pointer-events: none;
+}
+
+/* === STATUS INDICATORS === */
+[role="status"] {
+    font-weight: var(--font-weight-medium);
+}
+
+[role="alert"] {
+    font-weight: var(--font-weight-bold);
+}
+
+/* === PRINT STYLES === */
+@media print {
+    .sr-only {
+        position: static;
+        width: auto;
+        height: auto;
+        clip: auto;
+    }
+
+    *:focus-visible {
+        outline: none;
+    }
+
+    [aria-hidden="true"] {
+        display: none !important;
+    }
+}

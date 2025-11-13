@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" content="Sistema de chat corporativo em tempo real">
+    <meta name="theme-color" content="#5865f2">
+    <title>Corporate Chat</title>
+    
+    <!-- Styles -->
+    <link rel="stylesheet" href="styles/tokens.css">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles/accessibility.css">
+    <link rel="stylesheet" href="styles/responsive.css">
+    
+    <!-- PWA Meta Tags -->
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" href="/icon-192.png">
+</head>
+<body>
+    <!-- Mobile Overlay -->
+    <div class="mobile-overlay" id="mobile-overlay"></div>
+    
+    <div id="app" role="application" aria-label="Corporate Chat">
+        <!-- Skip Link para acessibilidade -->
+        <a href="#chat-panel" class="sr-only focus-visible">Pular para conteúdo principal</a>
+        
+        <aside id="servers" role="navigation" aria-label="Lista de servidores"></aside>
+        <aside id="channels" role="navigation" aria-label="Lista de canais"></aside>
+        
+        <main id="content">
+            <section id="chat-panel" role="main" aria-label="Painel de chat">
+                <div class="placeholder-message">Selecione um canal para começar</div>
+            </section>
+            <section id="media-controls"></section>
+        </main>
+    </div>
+    
+    <!-- Status Banner -->
+    <div id="status-banner" class="hidden" role="alert" aria-live="polite"></div>
+    
+    <!-- Connection Status -->
+    <div id="connection-status" class="connection-status status-disconnected" role="status" aria-live="polite">
+        Desconectado
+    </div>
+    <!-- Login Modal -->
+    <div id="login-modal" class="hidden" role="dialog" aria-labelledby="login-title" aria-modal="true">
+        <form id="login-form" class="login-panel">
+            <h1 id="login-title">Bem-vindo</h1>
+            <p class="login-subtitle">Acesse com suas credenciais corporativas.</p>
+            <label for="login-email">Email</label>
+            <input id="login-email" 
+                   type="email" 
+                   placeholder="admin@example.com" 
+                   required
+                   autocomplete="email"
+                   aria-required="true">
+            <label for="login-password">Senha</label>
+            <input id="login-password" 
+                   type="password" 
+                   placeholder="Sua senha" 
+                   required
+                   autocomplete="current-password"
+                   aria-required="true">
+            <button id="login-submit" type="submit">Entrar</button>
+            <p id="login-error" class="login-error hidden" role="alert" aria-live="assertive"></p>
+        </form>
+    </div>
+    
+    <!-- Scripts - Order matters -->
+    <!-- TweetNaCl for Ed25519 signatures -->
+    <script src="https://cdn.jsdelivr.net/npm/tweetnacl@1.0.3/nacl-fast.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tweetnacl-util@0.15.1/nacl-util.min.js"></script>
+    
+    <!-- Ion SFU and Crypto utilities -->
+    <script src="utils/crypto.js"></script>
+    <script src="utils/ion_client.js"></script>
+    
+    <!-- Existing utilities -->
+    <script src="utils/websocket.js"></script>
+    <script src="utils/markdown.js"></script>
+    <script src="utils/notifications.js"></script>
+    <script src="components/presence.js"></script>
+    <script src="components/typing_indicator.js"></script>
+    <script src="components/message_actions.js"></script>
+    <script src="components/search.js"></script>
+    <script src="app.js" defer></script>
+</body>
+</html>

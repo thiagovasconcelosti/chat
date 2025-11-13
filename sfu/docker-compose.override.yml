@@ -1,0 +1,17 @@
+version: '3.8'
+services:
+  ion-sfu:
+    image: pionwebrtc/ion-sfu:latest
+    restart: unless-stopped
+    environment:
+      - GLOBAL_HTTP_ADDR=:5551
+      - GLOBAL_LOG_LEVEL=info
+    ports:
+      - "5551:5551"
+      - "7000:7000/udp"
+    networks:
+      - chatnet
+
+networks:
+  chatnet:
+    driver: bridge
