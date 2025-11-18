@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="Sistema de chat corporativo em tempo real">
     <meta name="theme-color" content="#5865f2">
-    <title>Corporate Chat</title>
+    <title>SuperChat</title>
     
     <!-- Styles -->
     <link rel="stylesheet" href="styles/tokens.css">
@@ -21,7 +21,7 @@
     <!-- Mobile Overlay -->
     <div class="mobile-overlay" id="mobile-overlay"></div>
     
-    <div id="app" role="application" aria-label="Corporate Chat">
+    <div id="app" role="application" aria-label="SuperChat">
         <!-- Skip Link para acessibilidade -->
         <a href="#chat-panel" class="sr-only focus-visible">Pular para conteúdo principal</a>
         
@@ -47,7 +47,7 @@
     <div id="login-modal" class="hidden" role="dialog" aria-labelledby="login-title" aria-modal="true">
         <form id="login-form" class="login-panel">
             <h1 id="login-title">Bem-vindo</h1>
-            <p class="login-subtitle">Acesse com suas credenciais corporativas.</p>
+            <p class="login-subtitle">Acesse com suas credenciais.</p>
             <label for="login-email">Email</label>
             <input id="login-email" 
                    type="email" 
@@ -71,6 +71,9 @@
     <!-- TweetNaCl for Ed25519 signatures -->
     <script src="https://cdn.jsdelivr.net/npm/tweetnacl@1.0.3/nacl-fast.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/tweetnacl-util@0.15.1/nacl-util.min.js"></script>
+    
+    <!-- Security: Content Sanitizer (MUST be loaded first) -->
+    <script src="utils/sanitizer.js"></script>
     
     <!-- Ion SFU and Crypto utilities -->
     <script src="utils/crypto.js"></script>

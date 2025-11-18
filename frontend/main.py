@@ -13,7 +13,7 @@ def main() -> None:
         raise FileNotFoundError(f"Missing frontend bundle at {html_path}")
 
     state = AppState()
-    window = webview.create_window("Corporate Chat", html_path.as_uri(), js_api=state)
+    window = webview.create_window("SuperChat", html_path.as_uri(), js_api=state)
     webview.start(debug=True)
 
 

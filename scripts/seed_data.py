@@ -39,14 +39,14 @@ async def seed() -> None:
             session.add(user)
             await session.flush()
 
-        guild_result = await session.execute(select(Guild).where(Guild.name == "Corporate"))
+        guild_result = await session.execute(select(Guild).where(Guild.name == "SuperChat"))
         guild = guild_result.scalars().first()
         if not guild:
-            guild = Guild(name="Corporate", owner_id=user.id)
+            guild = Guild(name="SuperChat", owner_id=user.id)
             session.add(guild)
             await session.flush()
             session.add(GuildMembership(guild_id=guild.id, user_id=user.id, role="owner"))
-            session.add(Channel(guild_id=guild.id, name="general", type=ChannelType.TEXT))
+            session.add(Channel(guild_id=guild.id, name="Geral", type=ChannelType.TEXT))
             session.add(Channel(guild_id=guild.id, name="meeting-room", type=ChannelType.VOICE))
 
         await session.commit()

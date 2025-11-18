@@ -70,7 +70,10 @@ class MessageSearchService:
         stmt = (
             select(Message)
             .where(and_(*filters))
-            .options(selectinload(Message.author))
+            .options(
+                selectinload(Message.author),
+                selectinload(Message.replied_message).selectinload(Message.author)
+            )
             .order_by(Message.created_at.desc())
             .limit(limit)
             .offset(offset)
@@ -131,7 +134,10 @@ class MessageSearchService:
         stmt = (
             select(Message)
             .where(and_(*filters))
-            .options(selectinload(Message.author))
+            .options(
+                selectinload(Message.author),
+                selectinload(Message.replied_message).selectinload(Message.author)
+            )
             .order_by(Message.created_at.desc())
             .limit(limit)
             .offset(offset)

@@ -1,12 +1,14 @@
 """WebSocket endpoints for real-time events (presence, typing, notifications)."""
+import asyncio
 from collections import defaultdict, deque
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Deque, Dict
+from typing import Deque, Dict, Optional
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 from fastapi.exceptions import WebSocketException
 
+from ....core.config import get_settings
 from ....core.database import async_session_factory
 from ...auth.models import User
 from ...auth.services import decode_token
@@ -17,6 +19,7 @@ from ..services import fetch_recent_messages
 from ..schemas import MessageRead
 
 router = APIRouter(tags=["chat-stream"], prefix="/ws")
+settings = get_settings()
 
 # Rate limiting para typing indicators
 TYPING_RATE_LIMIT = 3  # Max 3 typing events
@@ -28,6 +31,7 @@ class ConnectionInfo:
     user_id: int
     username: str
     guild_id: int
+    ping_task: Optional[asyncio.Task] = None
 
 
 _connections: Dict[int, Dict[WebSocket, ConnectionInfo]] = defaultdict(dict)
@@ -63,6 +67,15 @@ async def _broadcast_to_guild(guild_id: int, payload: dict) -> None:
                 await _safe_send(websocket, payload)
 
 
+async def broadcast_message_edited(channel_id: int, message_data: dict) -> None:
+    """Função pública para broadcast de mensagem editada."""
+    payload = {
+        "type": "message.edited",
+        "payload": message_data
+    }
+    await _broadcast_to_channel(channel_id, payload)
+
+
 def _allow_typing(user_id: int, channel_id: int) -> bool:
     window = _typing_rate[(channel_id, user_id)]
     now = datetime.now(timezone.utc)
@@ -95,6 +108,19 @@ async def _send_history(websocket: WebSocket, user: User, channel_id: int) -> No
         for message in messages
     ]
     await _safe_send(websocket, {"type": "history", "payload": payload})
+
+
+async def _server_ping_loop(websocket: WebSocket) -> None:
+    """
+    Envia pings periódicos do servidor para manter a conexão viva.
+    Isso previne que proxies/load balancers fechem conexões inativas.
+    """
+    try:
+        while True:
+            await asyncio.sleep(settings.websocket_ping_interval)
+            await _safe_send(websocket, {"type": "server_ping"})
+    except (asyncio.CancelledError, WebSocketDisconnect, RuntimeError):
+        pass
 
 
 async def _resolve_identity(user_id: int, channel_id: int) -> tuple[User, int]:
@@ -134,6 +160,7 @@ async def channel_socket(websocket: WebSocket, channel_id: int) -> None:
     - Typing indicators
     - Notificações de edição/exclusão de mensagens
     - Eventos de sistema
+    - Ping/Pong para manter conexão viva
     """
     token = websocket.query_params.get("token")
     if not token:
@@ -146,6 +173,10 @@ async def channel_socket(websocket: WebSocket, channel_id: int) -> None:
 
     connection = ConnectionInfo(user_id=user.id, username=user.username, guild_id=guild_id)
     _connections[channel_id][websocket] = connection
+
+    # Iniciar loop de ping do servidor
+    ping_task = asyncio.create_task(_server_ping_loop(websocket))
+    connection.ping_task = ping_task
 
     # Enviar snapshot de presence
     state, is_first_connection = presence_registry.set_status(guild_id, user, status="online")
@@ -160,6 +191,11 @@ async def channel_socket(websocket: WebSocket, channel_id: int) -> None:
         while True:
             data = await websocket.receive_json()
             event_type = data.get("type")
+            
+            # PING/PONG para manter conexão viva
+            if event_type == "ping":
+                await _safe_send(websocket, {"type": "pong"})
+                continue
             
             # TYPING INDICATOR
             if event_type == "typing.start":
@@ -195,6 +231,17 @@ async def channel_socket(websocket: WebSocket, channel_id: int) -> None:
                     state, _ = presence_registry.set_status(guild_id, user, status=new_status)
                     await _broadcast_presence(guild_id, state)
             
+            # MESSAGE EDITED (broadcast para o canal)
+            elif event_type == "message.edited":
+                message_data = data.get("payload", {})
+                await _broadcast_to_channel(
+                    channel_id,
+                    {
+                        "type": "message.edited",
+                        "payload": message_data
+                    }
+                )
+            
             # MENSAGENS: Ignoradas (vão via Ion SFU Data Channel)
             elif event_type == "message":
                 await _safe_send(
@@ -210,6 +257,14 @@ async def channel_socket(websocket: WebSocket, channel_id: int) -> None:
     except WebSocketDisconnect:
         pass
     finally:
+        # Cancelar task de ping
+        if connection.ping_task:
+            connection.ping_task.cancel()
+            try:
+                await connection.ping_task
+            except asyncio.CancelledError:
+                pass
+        
         _connections[channel_id].pop(websocket, None)
         if not _connections[channel_id]:
             _connections.pop(channel_id, None)

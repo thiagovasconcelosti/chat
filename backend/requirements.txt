@@ -9,3 +9,4 @@ bcrypt
 httpx
 websockets
 pytest
+markupsafe>=2.1.0

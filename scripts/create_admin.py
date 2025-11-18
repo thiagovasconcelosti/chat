@@ -68,12 +68,12 @@ async def create_admin():
         
         print()
         
-        # Criar guild "Corporate" se não existir
-        guild_result = await session.execute(select(Guild).where(Guild.name == "Corporate"))
+        # Criar guild "SuperChat" se não existir
+        guild_result = await session.execute(select(Guild).where(Guild.name == "SuperChat"))
         guild = guild_result.scalars().first()
         
         if not guild:
-            guild = Guild(name="Corporate", owner_id=user.id)
+            guild = Guild(name="SuperChat", owner_id=user.id)
             session.add(guild)
             await session.flush()
             
@@ -81,15 +81,15 @@ async def create_admin():
             session.add(GuildMembership(guild_id=guild.id, user_id=user.id, role="owner"))
             
             # Criar canais padrão
-            session.add(Channel(guild_id=guild.id, name="general", type=ChannelType.TEXT))
-            session.add(Channel(guild_id=guild.id, name="random", type=ChannelType.TEXT))
+            session.add(Channel(guild_id=guild.id, name="Geral", type=ChannelType.TEXT))
+            session.add(Channel(guild_id=guild.id, name="Off-Topic", type=ChannelType.TEXT))
             session.add(Channel(guild_id=guild.id, name="meeting-room", type=ChannelType.VOICE))
             session.add(Channel(guild_id=guild.id, name="conference", type=ChannelType.VOICE))
             
-            print(f"✅ Guild 'Corporate' criada com sucesso!")
+            print(f"✅ Guild 'SuperChat' criada com sucesso!")
             print(f"   ID: {guild.id}")
             print(f"   Owner: {user.username}")
-            print(f"   Canais: general, random, meeting-room, conference")
+            print(f"   Canais: Geral, Off-Topic, meeting-room, conference")
         else:
             # Verificar se usuário já é membro
             membership_result = await session.execute(
@@ -102,9 +102,9 @@ async def create_admin():
             
             if not membership:
                 session.add(GuildMembership(guild_id=guild.id, user_id=user.id, role="admin"))
-                print(f"✅ Usuário '{username}' adicionado à guild 'Corporate'")
+                print(f"✅ Usuário '{username}' adicionado à guild 'SuperChat'")
             else:
-                print(f"⚠️  Guild 'Corporate' já existe")
+                print(f"⚠️  Guild 'SuperChat' já existe")
                 print(f"   Usuário '{username}' já é membro")
         
         await session.commit()

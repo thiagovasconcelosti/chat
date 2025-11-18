@@ -201,7 +201,8 @@
 /* === DESKTOP LARGE (acima de 1440px) === */
 @media (min-width: 1440px) {
     #app {
-        grid-template-columns: 80px 280px 1fr;
+        /* grid-template-columns: 80px 280px 1fr; */
+        display: flex;
     }
 
     #channels {
@@ -212,8 +213,10 @@
         padding: var(--space-xl);
     }
 
-    .message {
-        padding: var(--space-md) 0;
+    .message
+    {
+        padding: var(--space-sm) var(--space-2xl);
+        margin: auto;
     }
 }
 

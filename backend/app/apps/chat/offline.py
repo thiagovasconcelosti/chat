@@ -37,7 +37,11 @@ class OfflineMessageService:
                 OfflineMessage.delivered_at.is_(None)
             )
             .options(
-                selectinload(OfflineMessage.message).selectinload(Message.author)
+                selectinload(OfflineMessage.message)
+                .selectinload(Message.author),
+                selectinload(OfflineMessage.message)
+                .selectinload(Message.replied_message)
+                .selectinload(Message.author)
             )
             .order_by(OfflineMessage.created_at.asc())
         )

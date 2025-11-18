@@ -55,6 +55,8 @@ class WebSocketManager {
      */
     handleOpen() {
         console.log('WebSocket conectado');
+        const wasReconnecting = this.reconnectAttempts > 0;
+        
         this.connectionState = 'connected';
         this.reconnectAttempts = 0;
         this.reconnectDelay = 1000;
@@ -66,10 +68,11 @@ class WebSocketManager {
         // Trigger evento de conexão
         this.trigger('connected');
 
-        // Mostrar banner de sucesso se foi reconexão
-        if (this.reconnectAttempts > 0) {
+        // Apenas mostrar banner se foi reconexão após desconexão
+        if (wasReconnecting) {
             window.showBanner?.('Reconectado com sucesso', 'success', 2000);
         }
+        // NÃO mostrar banner na conexão inicial
     }
 
     /**
@@ -80,10 +83,20 @@ class WebSocketManager {
             const data = JSON.parse(event.data);
             console.log('WebSocket mensagem recebida:', data);
 
-            // Pong de heartbeat
+            // Pong de heartbeat (resposta ao nosso ping)
             if (data.type === 'pong') {
                 this.handlePong();
                 return;
+            }
+
+            // Server ping - apenas ignorar (servidor enviando ping para manter conexão)
+            if (data.type === 'server_ping') {
+                return;
+            }
+
+            // Handler específico para mensagens editadas
+            if (data.type === 'message.edited') {
+                this.handleMessageEdited(data.payload);
             }
 
             // Trigger evento específico por tipo
@@ -94,6 +107,40 @@ class WebSocketManager {
 
         } catch (error) {
             console.error('Erro ao processar mensagem WebSocket:', error);
+        }
+    }
+
+    /**
+     * Handler para mensagens editadas
+     */
+    handleMessageEdited(messageData) {
+        console.log('Mensagem editada recebida:', messageData);
+        
+        // Atualizar UI se o messageActionsManager estiver disponível
+        if (window.messageActionsManager && typeof window.messageActionsManager.updateMessageUI === 'function') {
+            window.messageActionsManager.updateMessageUI(messageData.id, messageData);
+        } else {
+            // Fallback: atualizar manualmente
+            const message = document.querySelector(`[data-message-id="${messageData.id}"]`);
+            if (message) {
+                const textElement = message.querySelector('.message-text');
+                if (textElement) {
+                    textElement.textContent = messageData.content;
+                }
+                
+                // Adicionar indicador de editado
+                const timestamp = message.querySelector('.message-timestamp');
+                if (timestamp && messageData.edited_at) {
+                    let editedTag = timestamp.querySelector('.edited-tag');
+                    if (!editedTag) {
+                        editedTag = document.createElement('span');
+                        editedTag.className = 'edited-tag';
+                        editedTag.textContent = '(editada)';
+                        timestamp.appendChild(editedTag);
+                    }
+                    editedTag.title = `Editado em ${new Date(messageData.edited_at).toLocaleString()}`;
+                }
+            }
         }
     }
 
@@ -152,12 +199,17 @@ class WebSocketManager {
         // Calcular delay com exponential backoff
         if (delay === null) {
             delay = Math.min(
-                this.reconnectDelay * Math.pow(2, this.reconnectAttempts),
+                this.reconnectDelay * Math.pow(1.5, this.reconnectAttempts), // Reduzido de 2 para 1.5
                 this.maxReconnectDelay
             );
         }
 
         console.log(`Reconectando em ${delay}ms (tentativa ${this.reconnectAttempts + 1}/${this.maxReconnectAttempts})`);
+        
+        // Mostrar banner de tentativa de reconexão apenas se não for a primeira tentativa
+        if (this.reconnectAttempts === 0) {
+            window.showBanner?.('Conexão perdida, tentando reconectar...', 'warning', 3000);
+        }
         
         this.connectionState = 'reconnecting';
         this.updateConnectionStatus();
@@ -174,18 +226,18 @@ class WebSocketManager {
     startHeartbeat() {
         this.stopHeartbeat();
 
-        // Enviar ping a cada 30 segundos
+        // Enviar ping a cada 45 segundos (aumentado de 30s)
         this.heartbeatInterval = setInterval(() => {
             if (this.ws && this.ws.readyState === WebSocket.OPEN) {
                 this.send({ type: 'ping' });
 
-                // Timeout de 5 segundos para pong
+                // Timeout de 10 segundos para pong (aumentado de 5s)
                 this.heartbeatTimeout = setTimeout(() => {
-                    console.warn('Heartbeat timeout - conexão pode estar morta');
+                    console.warn('Heartbeat timeout - fechando conexão');
                     this.ws.close();
-                }, 5000);
+                }, 10000);
             }
-        }, 30000);
+        }, 45000);
     }
 
     /**
@@ -359,11 +411,6 @@ const websocketStyles = `
     transition: all var(--transition-normal);
 }
 
-.status-connected {
-    background: var(--color-success);
-    color: var(--text-primary);
-}
-
 .status-connecting,
 .status-reconnecting {
     background: var(--color-warning);
@@ -375,6 +422,8 @@ const websocketStyles = `
     color: var(--text-primary);
 }
 
+/* Esconder indicador quando conectado - NÃO mostrar "Conectado" */
+.status-connected,
 .connection-status.status-connected {
     opacity: 0;
     pointer-events: none;

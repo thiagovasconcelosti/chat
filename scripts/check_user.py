@@ -28,7 +28,7 @@ async def check_user():
             
             # Testar a verificação de senha
             import bcrypt
-            test_password = "admin123"
+            test_password = "923885"
             is_valid = bcrypt.checkpw(test_password.encode("utf-8"), user.password_hash.encode("utf-8"))
             print(f"🔐 Teste de senha '{test_password}': {'✅ VÁLIDA' if is_valid else '❌ INVÁLIDA'}")
         else:

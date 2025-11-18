@@ -29,23 +29,40 @@ class MarkdownParser {
 
     /**
      * Parseia texto markdown para HTML
+     * 
+     * SEGURANÇA: Todo o conteúdo é escapado PRIMEIRO para prevenir XSS.
+     * Mesmo que o usuário envie <script>, ele será exibido como texto.
      */
     parse(text) {
         if (!text) return '';
 
+        // Validar tamanho (não bloqueamos conteúdo)
+        if (window.contentSanitizer) {
+            const validation = window.contentSanitizer.validateTextInput(text);
+            if (!validation.valid) {
+                console.error('Invalid content length:', validation.errors);
+                return this.escapeHtml('⚠️ Mensagem inválida');
+            }
+        }
+
+        // PASSO 1: ESCAPAR TODO O CONTEÚDO primeiro (isso é CRÍTICO para segurança)
+        // Qualquer HTML/JS será convertido em texto puro
         let html = this.escapeHtml(text);
 
+        // PASSO 2: Processar markdown APÓS o escape
         // Code blocks primeiro (para não processar markdown dentro deles)
         html = html.replace(this.patterns.codeBlock, (match, code) => {
-            return `<pre><code class="code-block">${this.escapeHtml(code.trim())}</code></pre>`;
+            // Code já está escapado, apenas envolver em tags
+            return `<pre><code class="code-block">${code.trim()}</code></pre>`;
         });
 
         // Inline code
         html = html.replace(this.patterns.inlineCode, (match, code) => {
-            return `<code class="inline-code">${this.escapeHtml(code)}</code>`;
+            // Code já está escapado
+            return `<code class="inline-code">${code}</code>`;
         });
 
-        // Bold
+        // Bold - usar entidades HTML já escapadas
         html = html.replace(this.patterns.bold, '<strong>$1</strong>');
 
         // Italic
@@ -54,25 +71,47 @@ class MarkdownParser {
         // Strikethrough
         html = html.replace(this.patterns.strikethrough, '<del>$1</del>');
 
-        // Links
+        // Links - CUIDADO ESPECIAL: URLs precisam ser validadas
         html = html.replace(this.patterns.link, (match, text, url) => {
-            return `<a href="${this.escapeHtml(url)}" class="message-link" target="_blank" rel="noopener noreferrer">${this.escapeHtml(text)}</a>`;
+            // URL já está escapado, mas precisamos decodificar para validar
+            const decodedUrl = this.decodeHtmlEntities(url);
+            const sanitizedUrl = window.contentSanitizer 
+                ? window.contentSanitizer.sanitizeURL(decodedUrl)
+                : null;
+            
+            if (!sanitizedUrl) {
+                // Se URL inválida, exibir como texto
+                return `[${text}](URL inválida)`;
+            }
+            
+            // URL válida - criar link seguro
+            return `<a href="${this.escapeHtml(sanitizedUrl)}" class="message-link" target="_blank" rel="noopener noreferrer">${text}</a>`;
         });
 
-        // Auto-link URLs (simples)
-        html = html.replace(/(https?:\/\/[^\s<]+)/g, (url) => {
-            return `<a href="${url}" class="message-link" target="_blank" rel="noopener noreferrer">${url}</a>`;
+        // Auto-link URLs - com validação
+        html = html.replace(/(https?:\/\/[^\s&lt;&gt;]+)/g, (encodedUrl) => {
+            // Decodificar URL escapada
+            const url = this.decodeHtmlEntities(encodedUrl);
+            const sanitizedUrl = window.contentSanitizer 
+                ? window.contentSanitizer.sanitizeURL(url)
+                : url;
+            
+            if (!sanitizedUrl) {
+                return '[URL inválida]';
+            }
+            
+            return `<a href="${this.escapeHtml(sanitizedUrl)}" class="message-link" target="_blank" rel="noopener noreferrer">${encodedUrl}</a>`;
         });
 
         // Quotes
         html = html.replace(this.patterns.quote, '<blockquote class="message-quote">$1</blockquote>');
 
-        // Mentions
+        // Mentions - já estão escapados
         html = html.replace(this.patterns.mention, (match, username) => {
             return `<span class="mention" data-username="${username}">@${username}</span>`;
         });
 
-        // Channel references
+        // Channel references - já estão escapados
         html = html.replace(this.patterns.channel, (match, channel) => {
             return `<span class="channel-ref" data-channel="${channel}">#${channel}</span>`;
         });
@@ -80,7 +119,21 @@ class MarkdownParser {
         // Quebras de linha
         html = html.replace(/\n/g, '<br>');
 
+        // PASSO 3: Sanitização final do HTML gerado (dupla verificação)
+        if (window.contentSanitizer) {
+            html = window.contentSanitizer.sanitizeHTML(html);
+        }
+
         return html;
+    }
+
+    /**
+     * Decodifica entidades HTML (necessário para processar URLs após escape)
+     */
+    decodeHtmlEntities(text) {
+        const textarea = document.createElement('textarea');
+        textarea.innerHTML = text;
+        return textarea.value;
     }
 
     /**

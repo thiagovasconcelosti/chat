@@ -39,6 +39,8 @@ class PresenceManager {
         const presence = this.getPresence(userId);
         const statusClass = `presence-${presence.status}`;
         const sizeClass = `presence-${size}`;
+
+        return ''; //TODO depois colocar de volta no avatar da lista de membros não no avatar da mensagem
         
         return `
             <div class="presence-indicator ${statusClass} ${sizeClass}" 

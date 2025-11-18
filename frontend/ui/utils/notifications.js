@@ -92,7 +92,7 @@ class NotificationManager {
         }
 
         const {
-            title = 'Corporate Chat',
+            title = 'SuperChat',
             body,
             icon = '/favicon.ico',
             tag,

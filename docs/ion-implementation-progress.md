@@ -117,7 +117,7 @@ Implementar:
 
 Funcionalidades:
 - Mapear `channel_id` → `session_id` deterministicamente
-- Canal "general" sempre usa `session_id = "channel-1"`
+- Canal "geral" sempre usa `session_id = "channel-1"`
 - Criar sessões sob demanda quando usuário clica
 - Frontend sempre mostra canais do banco, não do Ion
 

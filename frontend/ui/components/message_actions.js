@@ -3,6 +3,9 @@
  * Gerencia ações em mensagens: reply, react, edit, delete
  */
 
+// Limite de tempo para edição/exclusão (10 minutos em ms)
+const MESSAGE_EDIT_TIME_LIMIT_MS = 10 * 60 * 1000;
+
 class MessageActionsManager {
     constructor() {
         this.activeMessage = null;
@@ -10,9 +13,27 @@ class MessageActionsManager {
     }
 
     /**
+     * Verifica se a mensagem pode ser editada/deletada baseado no tempo
+     */
+    canModifyMessage(createdAt) {
+        const messageAge = Date.now() - new Date(createdAt).getTime();
+        return messageAge <= MESSAGE_EDIT_TIME_LIMIT_MS;
+    }
+
+    /**
      * Cria HTML para botões de ação da mensagem
      */
-    createMessageActions(messageId) {
+    createMessageActions(messageId, authorId, createdAt) {
+        // Obter ID do usuário atual
+        const currentUserId = window.currentUser?.id;
+        const isOwnMessage = currentUserId && currentUserId === authorId;
+        const canModify = this.canModifyMessage(createdAt);
+        
+        // Calcular tempo restante
+        const messageAge = Date.now() - new Date(createdAt).getTime();
+        const timeLeft = MESSAGE_EDIT_TIME_LIMIT_MS - messageAge;
+        const minutesLeft = Math.ceil(timeLeft / 60000);
+        
         return `
             <div class="message-actions" data-message-id="${messageId}" role="toolbar" aria-label="Ações da mensagem">
                 <button class="message-action-btn" 
@@ -32,9 +53,10 @@ class MessageActionsManager {
                         <path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/>
                     </svg>
                 </button>
+                ${isOwnMessage && canModify ? `
                 <button class="message-action-btn" 
                         data-action="edit" 
-                        title="Editar"
+                        title="Editar (${minutesLeft}min restantes)"
                         aria-label="Editar mensagem">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
@@ -42,12 +64,22 @@ class MessageActionsManager {
                 </button>
                 <button class="message-action-btn message-action-danger" 
                         data-action="delete" 
-                        title="Deletar"
+                        title="Deletar (${minutesLeft}min restantes)"
                         aria-label="Deletar mensagem">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/>
                     </svg>
                 </button>
+                ` : isOwnMessage ? `
+                <button class="message-action-btn message-action-disabled" 
+                        disabled
+                        title="Não é possível editar mensagens com mais de 10 minutos"
+                        aria-label="Edição não disponível">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" opacity="0.3">
+                        <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                    </svg>
+                </button>
+                ` : ''}
             </div>
         `;
     }
@@ -101,12 +133,21 @@ class MessageActionsManager {
      */
     showActions(messageElement) {
         const messageId = messageElement.dataset.messageId;
+        const authorId = parseInt(messageElement.dataset.authorId);
+        const createdAt = messageElement.dataset.createdAt;
         let actions = messageElement.querySelector('.message-actions');
         
         if (!actions) {
-            const header = messageElement.querySelector('.message-header');
-            if (header) {
-                header.insertAdjacentHTML('beforeend', this.createMessageActions(messageId));
+            // Para mensagens normais, inserir no header
+            let insertTarget = messageElement.querySelector('.message-header');
+            
+            // Para mensagens agrupadas, inserir no content-grouped
+            if (!insertTarget) {
+                insertTarget = messageElement.querySelector('.message-content-grouped');
+            }
+            
+            if (insertTarget) {
+                insertTarget.insertAdjacentHTML('beforeend', this.createMessageActions(messageId, authorId, createdAt));
                 actions = messageElement.querySelector('.message-actions');
             }
         }
@@ -261,23 +302,34 @@ class MessageActionsManager {
      */
     startReply(messageId) {
         const message = document.querySelector(`[data-message-id="${messageId}"]`);
-        if (!message) return;
+        if (!message) {
+            console.warn('Message not found:', messageId);
+            return;
+        }
 
-        const author = message.querySelector('.message-author')?.textContent;
-        const content = message.querySelector('.message-text')?.textContent;
+        const author = message.querySelector('.message-author')?.textContent || 'Unknown';
+        const content = message.querySelector('.message-text')?.textContent || '';
 
         const chatInput = document.getElementById('chat-input');
         const chatForm = document.getElementById('chat-form');
+        const chatInputContainer = document.querySelector('.chat-input-container');
         
-        if (!chatInput || !chatForm) return;
+        if (!chatInput || !chatForm || !chatInputContainer) {
+            console.warn('Chat elements not found');
+            return;
+        }
 
         // Criar preview de resposta
         let replyPreview = document.querySelector('.reply-preview');
         if (!replyPreview) {
             replyPreview = document.createElement('div');
             replyPreview.className = 'reply-preview';
-            chatForm.insertBefore(replyPreview, chatInput);
+            chatForm.insertBefore(replyPreview, chatInputContainer);
         }
+
+        const escapedAuthor = escapeHtml(author);
+        const escapedContent = escapeHtml(content.substring(0, 50));
+        const contentSuffix = content.length > 50 ? '...' : '';
 
         replyPreview.innerHTML = `
             <div class="reply-preview-content">
@@ -285,8 +337,8 @@ class MessageActionsManager {
                     <path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/>
                 </svg>
                 <div class="reply-info">
-                    <span class="reply-author">Respondendo a ${author}</span>
-                    <span class="reply-text">${content.substring(0, 50)}${content.length > 50 ? '...' : ''}</span>
+                    <span class="reply-author">Respondendo a ${escapedAuthor}</span>
+                    <span class="reply-text">${escapedContent}${contentSuffix}</span>
                 </div>
                 <button class="reply-close" aria-label="Cancelar resposta">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
@@ -299,11 +351,20 @@ class MessageActionsManager {
         // Armazenar ID da mensagem para envio
         chatForm.dataset.replyTo = messageId;
 
-        // Event listener para fechar
-        replyPreview.querySelector('.reply-close').addEventListener('click', () => {
-            replyPreview.remove();
-            delete chatForm.dataset.replyTo;
-        });
+        // Event listener para fechar (usando event delegation para evitar problemas)
+        const closeBtn = replyPreview.querySelector('.reply-close');
+        if (closeBtn) {
+            // Remover listener antigo se existir
+            closeBtn.replaceWith(closeBtn.cloneNode(true));
+            const newCloseBtn = replyPreview.querySelector('.reply-close');
+            
+            newCloseBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                replyPreview.remove();
+                delete chatForm.dataset.replyTo;
+            });
+        }
 
         chatInput.focus();
     }
@@ -318,12 +379,15 @@ class MessageActionsManager {
         const textElement = message.querySelector('.message-text');
         const currentText = textElement.textContent;
 
+        // Armazenar texto original para restaurar em caso de cancelamento ou erro
+        textElement.dataset.originalContent = currentText;
+
         textElement.innerHTML = `
             <form class="edit-form" data-message-id="${messageId}">
                 <input type="text" 
                        class="edit-input" 
                        value="${escapeHtml(currentText)}"
-                       maxlength="2000"
+                       maxlength="4000"
                        aria-label="Editar mensagem">
                 <div class="edit-actions">
                     <button type="submit" class="edit-save">Salvar</button>
@@ -342,16 +406,25 @@ class MessageActionsManager {
         // Event listeners
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
-            await this.saveEdit(messageId, input.value);
+            const newContent = input.value.trim();
+            if (newContent && newContent !== currentText) {
+                await this.saveEdit(messageId, newContent);
+            } else {
+                // Restaurar se não mudou
+                textElement.textContent = currentText;
+                delete textElement.dataset.originalContent;
+            }
         });
 
         form.querySelector('.edit-cancel').addEventListener('click', () => {
             textElement.textContent = currentText;
+            delete textElement.dataset.originalContent;
         });
 
         input.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 textElement.textContent = currentText;
+                delete textElement.dataset.originalContent;
             }
         });
     }
@@ -372,28 +445,56 @@ class MessageActionsManager {
             });
 
             if (!response.ok) {
-                throw new Error('Failed to edit message');
+                const error = await response.json();
+                throw new Error(error.detail || 'Failed to edit message');
             }
 
             const updated = await response.json();
             
-            // Atualizar UI
-            const message = document.querySelector(`[data-message-id="${messageId}"]`);
-            const textElement = message?.querySelector('.message-text');
-            if (textElement) {
-                textElement.textContent = updated.content;
-                
-                // Adicionar indicador de editado
-                const header = message.querySelector('.message-header');
-                if (header && !header.querySelector('.edited-tag')) {
-                    header.insertAdjacentHTML('beforeend', 
-                        '<span class="edited-tag" title="Editado">(editado)</span>');
-                }
-            }
-
+            // Atualizar UI localmente
+            this.updateMessageUI(messageId, updated);
+            
         } catch (error) {
             console.error('Error editing message:', error);
-            window.showBanner?.('Erro ao editar mensagem', 'error');
+            window.showBanner?.(`Erro ao editar mensagem: ${error.message}`, 'error');
+            
+            // Restaurar conteúdo original em caso de erro
+            const message = document.querySelector(`[data-message-id="${messageId}"]`);
+            if (message) {
+                const textElement = message.querySelector('.message-text');
+                if (textElement && textElement.dataset.originalContent) {
+                    textElement.textContent = textElement.dataset.originalContent;
+                }
+            }
+        }
+    }
+
+    /**
+     * Atualiza UI da mensagem editada
+     */
+    updateMessageUI(messageId, messageData) {
+        const message = document.querySelector(`[data-message-id="${messageId}"]`);
+        if (!message) return;
+        
+        const textElement = message.querySelector('.message-text');
+        if (textElement) {
+            textElement.textContent = messageData.content;
+            delete textElement.dataset.originalContent;
+        }
+        
+        // Adicionar ou atualizar indicador de editado
+        const timestamp = message.querySelector('.message-timestamp');
+        if (timestamp) {
+            let editedTag = timestamp.querySelector('.edited-tag');
+            if (!editedTag && messageData.edited_at) {
+                editedTag = document.createElement('span');
+                editedTag.className = 'edited-tag';
+                editedTag.title = `Editado em ${new Date(messageData.edited_at).toLocaleString()}`;
+                editedTag.textContent = '(editada)';
+                timestamp.appendChild(editedTag);
+            } else if (editedTag && messageData.edited_at) {
+                editedTag.title = `Editado em ${new Date(messageData.edited_at).toLocaleString()}`;
+            }
         }
     }
 
@@ -489,6 +590,15 @@ const messageActionsStyles = `
 .message-action-danger:hover {
     background: var(--color-danger);
     color: var(--text-primary);
+}
+
+.message-action-disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+.message-action-disabled:hover {
+    background: transparent;
 }
 
 /* Emoji Picker */

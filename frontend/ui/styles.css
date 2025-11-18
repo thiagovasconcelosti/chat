@@ -1,5 +1,5 @@
 /* ====================================================================
-   CORPORATE CHAT - Modern Discord-inspired Design System
+   SuperChat - Modern Discord-inspired Design System
    Based on tokens.css variables for consistency and maintainability
    ==================================================================== */
 
@@ -301,6 +301,7 @@ body {
     flex-direction: column;
     background: var(--bg-primary);
     position: relative;
+    width: 100%;
 }
 
 /* Chat Header */
@@ -386,13 +387,12 @@ body {
 /* Chat Messages Container */
 .chat-messages {
     flex: 1;
-    overflow-y: auto;
+    overflow-y: overlay;
     overflow-x: hidden;
-    padding: var(--space-lg);
     background: var(--bg-primary);
-    display: flex;
     flex-direction: column;
     scroll-behavior: smooth;
+    padding-bottom: var(--space-md);
 }
 
 .chat-messages::-webkit-scrollbar {
@@ -534,6 +534,7 @@ body {
     flex: 1;
     min-width: 0;
     margin-left: 52px; /* Largura do avatar + gap */
+    position: relative; /* Para posicionar message-actions */
 }
 
 /* Message Actions (hover) */
@@ -552,7 +553,14 @@ body {
     z-index: var(--z-index-dropdown);
 }
 
-.message:hover .message-actions {
+/* Ajuste para mensagens agrupadas */
+.message-grouped .message-actions {
+    top: 0;
+    right: var(--space-md);
+}
+
+.message:hover .message-actions,
+.message-grouped:hover .message-actions {
     display: flex;
 }
 
@@ -630,7 +638,7 @@ body {
 .message-avatar {
     width: var(--avatar-size-lg);
     height: var(--avatar-size-lg);
-    border-radius: 50%;
+    border-radius: 23%;
     background: linear-gradient(135deg, #5865f2 0%, #7289da 100%);
     display: flex;
     align-items: center;
@@ -738,6 +746,63 @@ body {
     white-space: pre-wrap;
 }
 
+/* Message Reply Indicator */
+.message-reply {
+    display: flex;
+    gap: var(--space-xs);
+    padding: var(--space-xs) 0 var(--space-xs) var(--space-sm);
+    margin-bottom: var(--space-xs);
+    cursor: pointer;
+    border-radius: var(--border-radius-sm);
+    transition: background var(--transition-fast);
+}
+
+.message-reply:hover {
+    background: var(--bg-hover-secondary);
+}
+
+.message-reply-indicator {
+    width: 3px;
+    background: var(--border-color-hover);
+    border-radius: 2px;
+    flex-shrink: 0;
+}
+
+.message-reply-content {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.message-reply-author {
+    font-size: var(--font-size-xs);
+    font-weight: var(--font-weight-semibold);
+    color: var(--text-muted);
+}
+
+.message-reply-text {
+    font-size: var(--font-size-sm);
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Message Highlight (when scrolled to) */
+.message-highlighted {
+    animation: messageHighlight 2s ease-out;
+}
+
+@keyframes messageHighlight {
+    0%, 100% {
+        background: transparent;
+    }
+    50% {
+        background: rgba(88, 101, 242, 0.1);
+    }
+}
+
 .message-text a {
     color: var(--text-link);
     text-decoration: none;
@@ -820,16 +885,19 @@ body {
    CHAT INPUT
    ===================================================================== */
 .chat-input-wrapper {
+    position: sticky;
+    bottom: 0;
     padding: var(--space-lg);
     background: var(--bg-primary);
     flex-shrink: 0;
     border-top: var(--border-width-thin) solid var(--border-color);
+    z-index: var(--z-index-dropdown);
 }
 
-.chat-form {
+/* .chat-form {
     display: flex;
     align-items: flex-end;
-}
+} */
 
 /* Formatting Toolbar */
 .chat-formatting-toolbar {
@@ -1265,11 +1333,9 @@ body {
    CONNECTION STATUS
    ===================================================================== */
 .connection-status {
-    position: fixed;
-    bottom: var(--space-2xl);
-    right: var(--space-2xl);
+    right:auto;
+    bottom: calc(var(--space-2xl) + 8px);
     padding: var(--space-sm) var(--space-lg);
-    border-radius: var(--border-radius-round);
     font-size: var(--font-size-xs);
     font-weight: var(--font-weight-semibold);
     z-index: var(--z-notification);
@@ -1278,6 +1344,7 @@ body {
     display: flex;
     align-items: center;
     gap: var(--space-sm);
+    justify-content: center;
 }
 
 .connection-status::before {
@@ -1350,6 +1417,7 @@ body {
     flex-direction: column;
     background: var(--bg-primary);
     overflow: hidden;
+    position: relative;
 }
 
 #chat-panel:empty {

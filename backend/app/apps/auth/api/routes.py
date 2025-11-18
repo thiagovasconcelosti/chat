@@ -6,7 +6,7 @@ from ....dependencies.auth import get_current_user
 from ....dependencies.database import get_db_session
 from .. import services
 from ..models import User
-from ..schemas import RefreshRequest, TokenPair, UserCreate, UserLogin, UserRead
+from ..schemas import LoginResponse, RefreshRequest, TokenPair, UserCreate, UserLogin, UserRead
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -21,15 +21,23 @@ async def register_user(
     return UserRead.model_validate(user)
 
 
-@router.post("/login", response_model=TokenPair)
+@router.post("/login", response_model=LoginResponse)
 async def login(
     payload: UserLogin,
     session: AsyncSession = Depends(get_db_session),
-) -> TokenPair:
+) -> LoginResponse:
     user = await services.authenticate(session, payload.email, payload.password)
     tokens = await services.create_token_pair(session, user)
     await session.commit()
-    return tokens
+    
+    # Retornar tokens + dados do usuário
+    return LoginResponse(
+        access_token=tokens.access_token,
+        refresh_token=tokens.refresh_token,
+        token_type=tokens.token_type,
+        expires_in=tokens.expires_in,
+        user=UserRead.model_validate(user)
+    )
 
 
 @router.post("/refresh", response_model=TokenPair)

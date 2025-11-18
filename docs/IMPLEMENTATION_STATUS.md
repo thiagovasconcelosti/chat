@@ -151,7 +151,7 @@ IonSfuClient._get_session_id(channel_id)
   → Retorna "channel-{channel_id}"
 
 # Exemplo:
-# Canal "general" (id=1) → session_id = "channel-1"
+# Canal "geral" (id=1) → session_id = "channel-1"
 # Canal "dev-team" (id=5) → session_id = "channel-5"
 ```
 

@@ -21,10 +21,14 @@ async def post_message(
     session: AsyncSession = Depends(get_db_session),
     user=Depends(get_current_user),
 ) -> MessageRead:
-    internal_payload = MessageCreateInternal(channel_id=channel_id, content=payload.content)
+    internal_payload = MessageCreateInternal(
+        channel_id=channel_id, 
+        content=payload.content,
+        reply_to_id=payload.reply_to_id
+    )
     message = await services.send_message(session, user, internal_payload)
     await session.commit()
-    await session.refresh(message, attribute_names=["author"])
+    # O repository já carrega os relacionamentos necessários
     return MessageRead.model_validate(message)
 
 
@@ -51,7 +55,13 @@ async def edit_message(
 ) -> MessageRead:
     message = await services.edit_message(session, user, message_id, payload)
     await session.commit()
-    await session.refresh(message, attribute_names=["author"])
+    # O repository já carrega os relacionamentos necessários
+    
+    # Broadcast edição para outros usuários conectados no canal
+    from .websocket import broadcast_message_edited
+    message_data = MessageRead.model_validate(message).model_dump(mode="json")
+    await broadcast_message_edited(message.channel_id, message_data)
+    
     return MessageRead.model_validate(message)
 
 

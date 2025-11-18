@@ -104,6 +104,12 @@ async function loginViaHttp(email, password) {
     const data = await response.json();
     window.localStorage.setItem("access_token", data.access_token);
     window.localStorage.setItem("refresh_token", data.refresh_token);
+    
+    // Armazenar informações do usuário globalmente
+    if (data.user) {
+        window.currentUser = data.user;
+    }
+    
     return data;
 }
 
@@ -123,9 +129,18 @@ async function handleLogin(event) {
             await loginViaBridge(email, password);
         } else {
             console.log("Using HTTP for login");
-            await loginViaHttp(email, password);
+            const loginData = await loginViaHttp(email, password);
+            
+            // Se o login retornou dados do usuário, armazenar
+            if (loginData.user) {
+                window.currentUser = loginData.user;
+                currentUser = loginData.user;
+            } else {
+                // Fallback: buscar dados do usuário
+                await fetchCurrentUser();
+            }
         }
-        console.log("Login successful, hiding modal");
+        console.log("Login successful, current user:", window.currentUser);
         hideLogin();
         
         // Inicializar criptografia Ed25519
@@ -140,6 +155,29 @@ async function handleLogin(event) {
         dom.loginError.classList.remove("hidden");
     } finally {
         dom.loginSubmit.disabled = false;
+    }
+}
+
+/**
+ * Buscar dados do usuário logado
+ */
+async function fetchCurrentUser() {
+    try {
+        const token = window.localStorage.getItem("access_token");
+        if (!token) return;
+        
+        const response = await fetch(`${API_BASE}/auth/me`, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        
+        if (response.ok) {
+            const user = await response.json();
+            window.currentUser = user;
+            currentUser = user;
+            console.log("Current user fetched:", user);
+        }
+    } catch (error) {
+        console.error("Failed to fetch current user:", error);
     }
 }
 
@@ -243,7 +281,7 @@ function renderChannels(channels) {
     const voiceChannels = channels.filter(ch => ch.type === "voice");
     
     if (textChannels.length > 0) {
-        html += '<div class="channel-category">📝 Canais de Texto</div>';
+        html += '<div class="channel-category">Salas</div>';
         textChannels.forEach(channel => {
             html += `<div class="channel" data-channel-id="${channel.id}" data-channel-type="text">
                 <span class="channel-icon">#</span>
@@ -253,7 +291,7 @@ function renderChannels(channels) {
     }
     
     if (voiceChannels.length > 0) {
-        html += '<div class="channel-category">🔊 Canais de Voz</div>';
+        html += '<div class="channel-category">Canais</div>';
         voiceChannels.forEach(channel => {
             html += `<div class="channel" data-channel-id="${channel.id}" data-channel-type="voice">
                 <span class="channel-icon">🔊</span>
@@ -354,12 +392,15 @@ function bootstrap() {
     
     const token = window.localStorage.getItem("access_token");
     if (token) {
-        // Inicializar crypto se já tiver token
-        initializeCrypto().then(() => {
-            loadGuilds();
+        // Buscar dados do usuário primeiro
+        fetchCurrentUser().then(() => {
+            // Inicializar crypto se já tiver token
+            return initializeCrypto();
+        }).then(() => {
+            return loadGuilds();
         }).catch(error => {
-            console.error("Failed to initialize crypto:", error);
-            loadGuilds(); // Continuar mesmo se crypto falhar
+            console.error("Failed during bootstrap:", error);
+            loadGuilds(); // Continuar mesmo se algo falhar
         });
     } else {
         showLogin("Faça login para continuar.");
@@ -782,6 +823,24 @@ function createMessageHTML(message, isGrouped = false) {
         badges += '<span class="admin-badge" title="Administrador">ADMIN</span>';
     }
     
+    // Renderizar mensagem respondida se existir
+    let repliedMessageHTML = '';
+    if (message.replied_message) {
+        const repliedAuthor = message.replied_message.author?.username || 'Unknown';
+        const repliedContent = message.replied_message.content.length > 50 
+            ? message.replied_message.content.substring(0, 50) + '...'
+            : message.replied_message.content;
+        repliedMessageHTML = `
+            <div class="message-reply" data-reply-id="${message.replied_message.id}" onclick="scrollToMessage(${message.replied_message.id})">
+                <div class="message-reply-indicator"></div>
+                <div class="message-reply-content">
+                    <span class="message-reply-author">${escapeHtml(repliedAuthor)}</span>
+                    <span class="message-reply-text">${escapeHtml(repliedContent)}</span>
+                </div>
+            </div>
+        `;
+    }
+    
     // Reações mockadas (exemplo)
     const reactionsHTML = message.reactions ? `
         <div class="message-reactions">
@@ -794,19 +853,23 @@ function createMessageHTML(message, isGrouped = false) {
         </div>
     ` : '';
     
+    // Tag de editado se a mensagem foi editada
+    const editedTag = message.edited_at 
+        ? `<span class="edited-tag" title="Editado em ${new Date(message.edited_at).toLocaleString()}">(editada)</span>` 
+        : '';
+    
     // Mensagem agrupada (sem avatar e header)
     if (isGrouped) {
         return `
-            <div class="message message-grouped" data-message-id="${message.id}" data-user-id="${userId}">
-                <div class="message-timestamp-hover">${timestamp}</div>
+            <div class="message message-grouped" 
+                 data-message-id="${message.id}" 
+                 data-author-id="${userId}"
+                 data-created-at="${message.created_at}">
+                <div class="message-timestamp-hover">${timestamp} ${editedTag}</div>
                 <div class="message-content-grouped">
+                    ${repliedMessageHTML}
                     <div class="message-text">${contentHTML}</div>
                     ${reactionsHTML}
-                </div>
-                <div class="message-actions">
-                    <button class="message-action-btn" data-action="emoji" title="Adicionar reação">😊</button>
-                    <button class="message-action-btn" data-action="reply" title="Responder">💬</button>
-                    <button class="message-action-btn" data-action="more" title="Mais opções">⋯</button>
                 </div>
             </div>
         `;
@@ -814,7 +877,10 @@ function createMessageHTML(message, isGrouped = false) {
     
     // Mensagem completa (com avatar e header)
     return `
-        <div class="message" data-message-id="${message.id}" data-user-id="${userId}">
+        <div class="message" 
+             data-message-id="${message.id}" 
+             data-author-id="${userId}"
+             data-created-at="${message.created_at}">
             <div class="message-avatar" data-role="${userRole}">
                 ${initials}
                 ${presenceIndicator}
@@ -823,15 +889,11 @@ function createMessageHTML(message, isGrouped = false) {
                 <div class="message-header">
                     <span class="message-author">${escapeHtml(username)}</span>
                     ${badges}
-                    <span class="message-timestamp">${timestamp}</span>
+                    <span class="message-timestamp">${timestamp} ${editedTag}</span>
                 </div>
+                ${repliedMessageHTML}
                 <div class="message-text">${contentHTML}</div>
                 ${reactionsHTML}
-            </div>
-            <div class="message-actions">
-                <button class="message-action-btn" data-action="emoji" title="Adicionar reação">😊</button>
-                <button class="message-action-btn" data-action="reply" title="Responder">💬</button>
-                <button class="message-action-btn" data-action="more" title="Mais opções">⋯</button>
             </div>
         </div>
     `;
@@ -928,6 +990,15 @@ async function handleSendMessage(event) {
     if (!content || !currentChannel) return;
     
     try {
+        // Sanitizar conteúdo antes de enviar
+        if (window.contentSanitizer) {
+            const validation = window.contentSanitizer.validateTextInput(content);
+            if (!validation.valid) {
+                showBanner(validation.errors.join(', '), "error");
+                return;
+            }
+        }
+        
         input.disabled = true;
         
         // Se Ion SFU está conectado, usar Data Channel
@@ -955,11 +1026,18 @@ async function handleSendMessage(event) {
  * Enviar mensagem via Ion SFU Data Channel com assinatura Ed25519
  */
 async function sendMessageViaIon(content) {
+    const chatForm = document.getElementById("chat-form");
+    const replyToId = chatForm?.dataset.replyTo ? parseInt(chatForm.dataset.replyTo) : null;
+    
     const message = {
         content: content,
         channel_id: currentChannel.id,
         timestamp: Date.now()
     };
+    
+    if (replyToId) {
+        message.reply_to_id = replyToId;
+    }
     
     try {
         // Assinar mensagem com Ed25519
@@ -977,6 +1055,15 @@ async function sendMessageViaIon(content) {
         
         console.log("✅ Message sent via Ion SFU");
         
+        // Limpar reply preview se existir
+        if (replyToId) {
+            const replyPreview = document.querySelector('.reply-preview');
+            if (replyPreview) {
+                replyPreview.remove();
+            }
+            delete chatForm.dataset.replyTo;
+        }
+        
         // Nota: A mensagem aparecerá quando o webhook do Ion processar
         // e retornar via broadcast. Não adicionamos localmente aqui.
         
@@ -991,13 +1078,21 @@ async function sendMessageViaIon(content) {
  */
 async function sendMessageViaHttp(content) {
     const token = window.localStorage.getItem("access_token");
+    const chatForm = document.getElementById("chat-form");
+    const replyToId = chatForm?.dataset.replyTo ? parseInt(chatForm.dataset.replyTo) : null;
+    
+    const payload = { content };
+    if (replyToId) {
+        payload.reply_to_id = replyToId;
+    }
+    
     const response = await fetch(`${API_BASE}/channels/${currentChannel.id}/messages`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
             "Authorization": `Bearer ${token}`
         },
-        body: JSON.stringify({ content })
+        body: JSON.stringify(payload)
     });
     
     if (!response.ok) {
@@ -1007,6 +1102,15 @@ async function sendMessageViaHttp(content) {
     
     const newMessage = await response.json();
     console.log("Message sent via HTTP:", newMessage);
+    
+    // Limpar reply preview se existir
+    if (replyToId) {
+        const replyPreview = document.querySelector('.reply-preview');
+        if (replyPreview) {
+            replyPreview.remove();
+        }
+        delete chatForm.dataset.replyTo;
+    }
     
     // Adicionar mensagem localmente
     const channelMessages = messages.get(currentChannel.id) || [];
@@ -1126,6 +1230,26 @@ function handleWebSocketMessage(data) {
         console.error("WebSocket error message:", data.error);
         showBanner(data.error || "Erro no chat", "error");
     }
+}
+
+/**
+ * Scroll suave até uma mensagem específica e destaca ela
+ */
+function scrollToMessage(messageId) {
+    const messageElement = document.querySelector(`[data-message-id="${messageId}"]`);
+    if (!messageElement) {
+        console.warn(`Message ${messageId} not found in DOM`);
+        return;
+    }
+    
+    // Scroll suave
+    messageElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    
+    // Adiciona highlight temporário
+    messageElement.classList.add('message-highlighted');
+    setTimeout(() => {
+        messageElement.classList.remove('message-highlighted');
+    }, 2000);
 }
 
 document.addEventListener("DOMContentLoaded", bootstrap);
